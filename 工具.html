@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM 大模型用量与成本模拟看板</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome 图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f8fafc;
+        }
+        .custom-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 顶部导航栏 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900">LLM 额度与用量模拟器</h1>
+                    <p class="text-xs text-slate-500">单文件本地离线看板 • 支持数据持久化</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="generateMockData()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center space-x-1">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>一键生成30天演示数据</span>
+                </button>
+                <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center space-x-1">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>清空数据</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主体内容 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- 左侧：输入控制面板 -->
+        <div class="lg:col-span-1 space-y-6">
+            <div class="custom-card p-6 sticky top-24">
+                <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center space-x-2">
+                    <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                    <span>输入模拟数据</span>
+                </h2>
+                
+                <form id="simulationForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                    <!-- 模型选择与预设 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">选择模型 / 预设</label>
+                        <select id="modelPreset" onchange="handlePresetChange()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="custom">自定义模型费率</option>
+                            <option value="gpt-4o" selected>GPT-4o (输入$2.5, 输出$10 /M)</option>
+                            <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (输入$3, 输出$15 /M)</option>
+                            <option value="deepseek-v3">DeepSeek-V3 (输入$0.14, 输出$0.28 /M)</option>
+                            <option value="gemini-1.5-flash">Gemini 1.5 Flash (输入$0.075, 输出$0.3 /M)</option>
+                        </select>
+                    </div>
+
+                    <!-- 名字 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">模型显示名称</label>
+                        <input type="text" id="modelName" value="GPT-4o" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <!-- 费率配置 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输入单价 ($/百万T)</label>
+                            <input type="number" step="0.001" id="inputPrice" value="2.5" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输出单价 ($/百万T)</label>
+                            <input type="number" step="0.001" id="outputPrice" value="10.0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-200 my-2">
+
+                    <!-- 用量输入 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">日期</label>
+                        <input type="date" id="recordDate" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">请求次数 (Requests)</label>
+                        <input type="number" id="requestCount" value="100" min="1" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">新增输入 Token</label>
+                            <input type="number" id="promptTokens" value="50000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Output 输出 T</label>
+                            <input type="number" id="completionTokens" value="20000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">缓存命中 Token</label>
+                            <input type="number" id="cachedTokens" value="30000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition shadow-sm flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>添加/更新当前单条记录</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 右侧：看板、图表和报表 -->
+        <div class="lg:col-span-2 space-y-6">
+            
+            <!-- 核心数据卡片大看板 -->
+            <div class="custom-card p-6 bg-gradient-to-br from-slate-900 to-slate-800 text-white">
+                <div class="flex justify-between items-start mb-6">
+                    <div>
+                        <span class="bg-blue-500/20 text-blue-400 text-xs px-2.5 py-1 rounded-full font-medium uppercase tracking-wider">
+                            <i class="fa-solid fa-bolt mr-1"></i> 消耗统计
+                        </span>
+                        <div class="text-4xl font-extrabold tracking-tight mt-3 mb-1" id="statTotalTokens">0</div>
+                        <div class="text-sm text-slate-400">≈ <span id="statTotalTokensW">0</span> 万 tokens 总消耗</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400 uppercase tracking-wider font-semibold">总请求数</div>
+                        <div class="text-xl font-bold text-blue-400 mt-1" id="statTotalRequests">0</div>
+                        <div class="text-xs text-slate-400 mt-2 uppercase tracking-wider font-semibold">总估算成本</div>
+                        <div class="text-xl font-bold text-emerald-400 mt-1" id="statTotalCost">$0.00</div>
+                    </div>
+                </div>
+
+                <!-- 细分统计项 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-700/50">
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                        <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-download mr-1.5 text-blue-400"></i> 新增输入</div>
+                        <div class="text-base font-bold mt-1" id="statPromptTokens">0</div>
+                    </div>
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                        <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-upload mr-1.5 text-purple-400"></i> Output输出</div>
+                        <div class="text-base font-bold mt-1" id="statCompletionTokens">0</div>
+                    </div>
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                        <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-database mr-1.5 text-amber-400"></i> 缓存命中</div>
+                        <div class="text-base font-bold mt-1" id="statCachedTokens">0</div>
+                    </div>
+                    <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                        <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-star-of-life mr-1.5 text-emerald-400"></i> 缓存命中率</div>
+                        <div class="text-base font-bold mt-1 text-emerald-400" id="statCacheRate">0%</div>
+                    </div>
+                </div>
+
+                <!-- 缓存条进度视觉展示 -->
+                <div class="mt-4">
+                    <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                        <div id="statCacheProgressBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表区 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- 趋势折线图 -->
+                <div class="custom-card p-4 flex flex-col h-80">
+                    <h3 class="text-sm font-bold text-slate-900 mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-chart-area mr-1.5 text-blue-600"></i> 使用趋势 (按天)</span>
+                        <span class="text-xs font-normal text-slate-500">Tokens & 成本</span>
+                    </h3>
+                    <div class="flex-1 relative">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 模型占比饼图 -->
+                <div class="custom-card p-4 flex flex-col h-80">
+                    <h3 class="text-sm font-bold text-slate-900 mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-chart-pie mr-1.5 text-indigo-600"></i> 模型消耗份额</span>
+                        <span class="text-xs font-normal text-slate-500">按模型分配</span>
+                    </h3>
+                    <div class="flex-1 relative flex items-center justify-center">
+                        <canvas id="modelChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 详细数据明细表 -->
+            <div class="custom-card overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-list mr-1.5 text-slate-500"></i> 数据明细记录</h3>
+                    <span class="text-xs text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded" id="recordCountBadge">共 0 条数据</span>
+                </div>
+                <div class="overflow-x-auto max-h-60 overflow-y-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/70 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="px-4 py-3">日期</th>
+                                <th class="px-4 py-3">模型</th>
+                                <th class="px-4 py-3">请求数</th>
+                                <th class="px-4 py-3">输入/输出/缓存</th>
+                                <th class="px-4 py-3">总Tokens</th>
+                                <th class="px-4 py-3 text-right">估算成本</th>
+                                <th class="px-4 py-3 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody" class="divide-y divide-slate-100">
+                            <!-- 动态渲染 -->
+                            <tr>
+                                <td colspan="7" class="text-center py-8 text-slate-400 text-xs">暂无模拟数据，请在左侧添加或点击“生成演示数据”</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            LLM 用量与微调看板模拟器面板 © 2026 基于 HTML5/Tailwind/Chart.js 纯前端构建
+        </div>
+    </footer>
+
+    <!-- JavaScript 业务与图表逻辑 -->
+    <script>
+        // 模型预设费率字典
+        const modelPresets = {
+            "gpt-4o": { name: "GPT-4o", input: 2.5, output: 10.0 },
+            "claude-3-5-sonnet": { name: "Claude 3.5 Sonnet", input: 3.0, output: 15.0 },
+            "deepseek-v3": { name: "DeepSeek-V3", input: 0.14, output: 0.28 },
+            "gemini-1.5-flash": { name: "Gemini 1.5 Flash", input: 0.075, output: 0.3 }
+        };
+
+        // 数据记录状态 (从本地缓存加载)
+        let records = JSON.parse(localStorage.getItem('llm_simulator_records')) || [];
+
+        // 全局图表实例指针
+        let trendChartInstance = null;
+        let modelChartInstance = null;
+
+        // 设置默认日期为今天
+        document.getElementById('recordDate').value = new Date().toISOString().split('T')[0];
+
+        // 监听预设更改
+        function handlePresetChange() {
+            const select = document.getElementById('modelPreset');
+            const selectedValue = select.value;
+            
+            if (selectedValue !== 'custom') {
+                const preset = modelPresets[selectedValue];
+                document.getElementById('modelName').value = preset.name;
+                document.getElementById('inputPrice').value = preset.input;
+                document.getElementById('outputPrice').value = preset.output;
+            }
+        }
+
+        // 处理表单提交（手动添加）
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const date = document.getElementById('recordDate').value;
+            const model = document.getElementById('modelName').value;
+            const requests = parseInt(document.getElementById('requestCount').value) || 0;
+            const prompt = parseInt(document.getElementById('promptTokens').value) || 0;
+            const completion = parseInt(document.getElementById('completionTokens').value) || 0;
+            const cached = parseInt(document.getElementById('cachedTokens').value) || 0;
+            const inputPrice = parseFloat(document.getElementById('inputPrice').value) || 0;
+            const outputPrice = parseFloat(document.getElementById('outputPrice').value) || 0;
+
+            // 成本计算核心公式：(新输入/1M * 输入价) + (输出/1M * 输出价) -> 缓存通常免费或折扣，这里简化为新输入和输出计费
+            const cost = ((prompt / 1000000) * inputPrice) + ((completion / 1000000) * outputPrice);
+            const total = prompt + completion + cached;
+
+            const newRecord = {
+                id: Date.now().toString(),
+                date,
+                model,
+                requests,
+                prompt,
+                completion,
+                cached,
+                total,
+                cost
+            };
+
+            // 检查是否有同一天同一个模型的，若有则累加，若无则新增
+            const existingIndex = records.findIndex(r => r.date === date && r.model === model);
+            if (existingIndex > -1) {
+                records[existingIndex].requests += requests;
+                records[existingIndex].prompt += prompt;
+                records[existingIndex].completion += completion;
+                records[existingIndex].cached += cached;
+                records[existingIndex].total += total;
+                records[existingIndex].cost += cost;
+            } else {
+                records.push(newRecord);
+            }
+
+            saveAndRefresh();
+        }
+
+        // 删除单条记录
+        function deleteRecord(id) {
+            records = records.filter(r => r.id !== id);
+            saveAndRefresh();
+        }
+
+        // 清空所有数据
+        function clearAllData() {
+            if (confirm('确定要清空所有模拟数据吗？')) {
+                records = [];
+                saveAndRefresh();
+            }
+        }
+
+        // 保存到 localStorage 并更新视图
+        function saveAndRefresh() {
+            // 按日期排序
+            records.sort((a, b) => new Date(a.date) - new Date(b.date));
+            localStorage.setItem('llm_simulator_records', JSON.stringify(records));
+            updateDashboard();
+        }
+
+        // 格式化大数字
+        function formatNum(num) {
+            return num.toLocaleString();
+        }
+
+        // 核心更新看板与图表函数
+        function updateDashboard() {
+            if (records.length === 0) {
+                // 重置所有大盘指标
+                document.getElementById('statTotalTokens').innerText = '0';
+                document.getElementById('statTotalTokensW').innerText = '0';
+                document.getElementById('statTotalRequests').innerText = '0';
+                document.getElementById('statTotalCost').innerText = '$0.00';
+                document.getElementById('statPromptTokens').innerText = '0';
+                document.getElementById('statCompletionTokens').innerText = '0';
+                document.getElementById('statCachedTokens').innerText = '0';
+                document.getElementById('statCacheRate').innerText = '0%';
+                document.getElementById('statCacheProgressBar').style.width = '0%';
+                document.getElementById('recordCountBadge').innerText = '共 0 条数据';
+                
+                document.getElementById('dataTableBody').innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-8 text-slate-400 text-xs">暂无模拟数据，请在左侧添加或点击“生成演示数据”</td>
+                    </tr>
+                `;
+                
+                destroyCharts();
+                return;
+            }
+
+            // 1. 计算大盘总额
+            let totalTokens = 0, promptTokens = 0, completionTokens = 0, cachedTokens = 0, totalRequests = 0, totalCost = 0;
+            
+            records.forEach(r => {
+                totalTokens += r.total;
+                promptTokens += r.prompt;
+                completionTokens += r.completion;
+                cachedTokens += r.cached;
+                totalRequests += r.requests;
+                totalCost += r.cost;
+            });
+
+            const cacheRate = totalTokens > 0 ? ((cachedTokens / totalTokens) * 100).toFixed(1) : 0;
+
+            // 2. 渲染顶部核心看板
+            document.getElementById('statTotalTokens').innerText = formatNum(totalTokens);
+            document.getElementById('statTotalTokensW').innerText = (totalTokens / 10000).toFixed(2);
+            document.getElementById('statTotalRequests').innerText = formatNum(totalRequests) + ' 次';
+            document.getElementById('statTotalCost').innerText = '$' + totalCost.toFixed(4);
+            document.getElementById('statPromptTokens').innerText = formatNum(promptTokens);
+            document.getElementById('statCompletionTokens').innerText = formatNum(completionTokens);
+            document.getElementById('statCachedTokens').innerText = formatNum(cachedTokens);
+            document.getElementById('statCacheRate').innerText = cacheRate + '%';
+            document.getElementById('statCacheProgressBar').style.width = cacheRate + '%';
+            document.getElementById('recordCountBadge').innerText = `共 ${records.length} 条数据`;
+
+            // 3. 渲染明细表格
+            let html = '';
+            records.forEach(r => {
+                html += `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-medium text-xs text-slate-600 whitespace-nowrap">${r.date}</td>
+                        <td class="px-4 py-3 whitespace-nowrap"><span class="bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded font-medium">${r.model}</span></td>
+                        <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">${formatNum(r.requests)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500">
+                            <span class="text-blue-600">📥${(r.prompt/10000).toFixed(1)}万</span> / 
+                            <span class="text-purple-600">📤${(r.completion/10000).toFixed(1)}万</span> / 
+                            <span class="text-amber-600">✨${(r.cached/10000).toFixed(1)}万</span>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-xs whitespace-nowrap">${formatNum(r.total)}</td>
+                        <td class="px-4 py-3 text-right font-medium text-emerald-600 whitespace-nowrap">$${r.cost.toFixed(4)}</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                            <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            document.getElementById('dataTableBody').innerHTML = html;
+
+            // 4. 构建并渲染图表
+            buildCharts();
+        }
+
+        function destroyCharts() {
+            if (trendChartInstance) trendChartInstance.destroy();
+            if (modelChartInstance) modelChartInstance.destroy();
+        }
+
+        function buildCharts() {
+            destroyCharts();
+
+            // 数据聚合处理 (趋势图按日期聚合)
+            const dailyData = {};
+            // 数据聚合处理 (模型图按模型名称聚合)
+            const modelData = {};
+
+            records.forEach(r => {
+                // 日期分组
+                if (!dailyData[r.date]) {
+                    dailyData[r.date] = { tokens: 0, cost: 0 };
+                }
+                dailyData[r.date].tokens += r.total;
+                dailyData[r.date].cost += r.cost;
+
+                // 模型分组
+                if (!modelData[r.model]) {
+                    modelData[r.model] = 0;
+                }
+                modelData[r.model] += r.total;
+            });
+
+            const dates = Object.keys(dailyData);
+            const dailyTokens = dates.map(d => dailyData[d].tokens);
+            const dailyCosts = dates.map(d => dailyData[d].cost);
+
+            const modelNames = Object.keys(modelData);
+            const modelTokens = Object.values(modelData);
+
+            // 趋势折线图
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            trendChartInstance = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: '每日总Tokens',
+                            data: dailyTokens,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '每日成本 ($)',
+                            data: dailyCosts,
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: { display: true, text: 'Tokens 数量', font: { size: 10 } },
+                            ticks: { font: { size: 9 } }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: { display: true, text: '成本 (USD)', font: { size: 10 } },
+                            grid: { drawOnChartArea: false },
+                            ticks: { font: { size: 9 } }
+                        },
+                        x: { ticks: { font: { size: 9 }, maxRotation: 45 } }
+                    },
+                    plugins: {
+                        legend: { labels: { font: { size: 10 } } }
+                    }
+                }
+            });
+
+            // 模型分配圆环图
+            const ctxModel = document.getElementById('modelChart').getContext('2d');
+            modelChartInstance = new Chart(ctxModel, {
+                type: 'doughnut',
+                data: {
+                    labels: modelNames,
+                    datasets: [{
+                        data: modelTokens,
+                        backgroundColor: ['#3b82f6', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } }
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+
+        // 一键生成30天大规模演示数据（类似几亿、几十亿级别的弹性用量）
+        function generateMockData() {
+            const generated = [];
+            const baseDate = new Date();
+            // 模型池与基本比例权重
+            const pool = [
+                { model: 'GPT-4o', inP: 2.5, outP: 10.0, weight: 0.4 },
+                { model: 'DeepSeek-V3', inP: 0.14, outP: 0.28, weight: 0.5 },
+                { model: 'Claude 3.5 Sonnet', inP: 3.0, outP: 15.0, weight: 0.1 }
+            ];
+
+            for (let i = 29; i >= 0; i--) {
+                const targetDate = new Date(baseDate);
+                targetDate.setDate(baseDate.getDate() - i);
+                const dateStr = targetDate.toISOString().split('T')[0];
+
+                pool.forEach(m => {
+                    // 随机生成一些庞大的数据模拟企业级调用
+                    const baseMultiplier = Math.floor(Math.random() * 5) + 1; // 随机波动
+                    const requests = Math.floor((Math.random() * 5000 + 1000) * m.weight);
+                    
+                    // 让一部分大批量命中缓存（特别是DeepSeek或GPT4o上下文密集场景）
+                    const prompt = Math.floor((Math.random() * 8000000 + 2000000) * baseMultiplier * m.weight);
+                    const completion = Math.floor((Math.random() * 3000000 + 500000) * baseMultiplier * m.weight);
+                    const cached = Math.floor((Math.random() * 25000000 + 5000000) * baseMultiplier * m.weight);
+                    
+                    const cost = ((prompt / 1000000) * m.inP) + ((completion / 1000000) * m.outP);
+                    const total = prompt + completion + cached;
+
+                    generated.push({
+                        id: 'mock_' + dateStr + '_' + m.model,
+                        date: dateStr,
+                        model: m.model,
+                        requests,
+                        prompt,
+                        completion,
+                        cached,
+                        total,
+                        cost
+                    });
+                });
+            }
+
+            records = generated;
+            saveAndRefresh();
+        }
+
+        // 首次打开自动初始化渲染一次
+        updateDashboard();
+    </script>
+</body>
+</html>

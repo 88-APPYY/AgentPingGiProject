@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 开发者全能工具站 v3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8fafc;
+        }
+        .code-font {
+            font-family: 'Fira Code', 'Courier New', monospace;
+        }
+        .bill-card-shadow {
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 8px -1px rgba(0, 0, 0, 0.03);
+        }
+        .custom-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #3b82f6; box-shadow: 0 0 0 0px rgba(59, 130, 246, 0.4); }
+            50% { border-color: #a855f7; box-shadow: 0 0 12px 2px rgba(168, 85, 247, 0.2); }
+        }
+        .ai-loading-active {
+            animation: pulse-border 1.8s infinite ease-in-out;
+            background-color: #faf5ff !important;
+            pointer-events: none;
+        }
+        .tab-btn {
+            position: relative;
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            color: #2563eb;
+            background: #eff6ff;
+        }
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #2563eb;
+            border-radius: 2px 2px 0 0;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 顶部导航 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2 rounded-xl shadow-md shadow-blue-500/20">
+                        <i class="fa-solid fa-toolbox text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-900">AI 开发者全能工具站</h1>
+                        <p class="text-xs text-slate-500">用量分析 · 申领辅助 · 账单生成 三合一</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                    <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium text-slate-600 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span class="hidden sm:inline">用量看板</span>
+                    </button>
+                    <button onclick="switchTab('apply')" id="tabBtn-apply" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 flex items-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span class="hidden sm:inline">申领工坊</span>
+                    </button>
+                    <button onclick="switchTab('bill')" id="tabBtn-bill" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 flex items-center gap-2">
+                        <i class="fa-solid fa-file-invoice"></i>
+                        <span class="hidden sm:inline">账单生成</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ==================== Tab 1: 用量与成本模拟看板 ==================== -->
+        <div id="tab-dashboard" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+                <!-- 左侧输入面板 -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="custom-card p-6 sticky top-24">
+                        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center space-x-2">
+                            <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                            <span>输入模拟数据</span>
+                        </h2>
+
+                        <form id="simulationForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">选择模型 / 预设</label>
+                                <select id="modelPreset" onchange="handlePresetChange()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="custom">自定义模型费率</option>
+                                    <option value="gpt-4o" selected>GPT-4o (输入$2.5, 输出$10 /M)</option>
+                                    <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (输入$3, 输出$15 /M)</option>
+                                    <option value="claude-opus-4">Claude Opus 4 (输入$15, 输出$75 /M)</option>
+                                    <option value="deepseek-v3">DeepSeek-V3 (输入$0.14, 输出$0.28 /M)</option>
+                                    <option value="deepseek-r1">DeepSeek-R1 (输入$0.55, 输出$2.19 /M)</option>
+                                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (输入$0.15, 输出$0.6 /M)</option>
+                                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (输入$1.25, 输出$10 /M)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">模型显示名称</label>
+                                <input type="text" id="modelName" value="GPT-4o" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输入单价 ($/M)</label>
+                                    <input type="number" step="0.001" id="inputPrice" value="2.5" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输出单价 ($/M)</label>
+                                    <input type="number" step="0.001" id="outputPrice" value="10.0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <hr class="border-slate-200 my-2">
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">日期</label>
+                                <input type="date" id="recordDate" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">请求次数 (Requests)</label>
+                                <input type="number" id="requestCount" value="100" min="1" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输入 Token</label>
+                                    <input type="number" id="promptTokens" value="50000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">输出 Token</label>
+                                    <input type="number" id="completionTokens" value="20000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">缓存 Token</label>
+                                    <input type="number" id="cachedTokens" value="30000" min="0" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition shadow-sm flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>添加/更新记录</span>
+                            </button>
+
+                            <div class="flex gap-2">
+                                <button type="button" onclick="generateMockData()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    <span>生成30天演示数据</span>
+                                </button>
+                                <button type="button" onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center justify-center space-x-1">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                    <span>清空</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 右侧看板 -->
+                <div class="lg:col-span-2 space-y-6">
+
+                    <!-- 核心数据卡片 -->
+                    <div class="custom-card p-6 bg-gradient-to-br from-slate-900 to-slate-800 text-white">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <span class="bg-blue-500/20 text-blue-400 text-xs px-2.5 py-1 rounded-full font-medium uppercase tracking-wider">
+                                    <i class="fa-solid fa-bolt mr-1"></i> 消耗统计
+                                </span>
+                                <div class="text-4xl font-extrabold tracking-tight mt-3 mb-1" id="statTotalTokens">0</div>
+                                <div class="text-sm text-slate-400">≈ <span id="statTotalTokensW">0</span> 万 tokens 总消耗</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs text-slate-400 uppercase tracking-wider font-semibold">总请求数</div>
+                                <div class="text-xl font-bold text-blue-400 mt-1" id="statTotalRequests">0</div>
+                                <div class="text-xs text-slate-400 mt-2 uppercase tracking-wider font-semibold">总估算成本</div>
+                                <div class="text-xl font-bold text-emerald-400 mt-1" id="statTotalCost">$0.00</div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-700/50">
+                            <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                                <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-download mr-1.5 text-blue-400"></i> 新增输入</div>
+                                <div class="text-base font-bold mt-1" id="statPromptTokens">0</div>
+                            </div>
+                            <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                                <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-upload mr-1.5 text-purple-400"></i> Output输出</div>
+                                <div class="text-base font-bold mt-1" id="statCompletionTokens">0</div>
+                            </div>
+                            <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                                <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-database mr-1.5 text-amber-400"></i> 缓存命中</div>
+                                <div class="text-base font-bold mt-1" id="statCachedTokens">0</div>
+                            </div>
+                            <div class="bg-slate-800/40 p-3 rounded-lg border border-slate-700/30">
+                                <div class="text-xs text-slate-400 flex items-center"><i class="fa-solid fa-star-of-life mr-1.5 text-emerald-400"></i> 命中率</div>
+                                <div class="text-base font-bold mt-1 text-emerald-400" id="statCacheRate">0%</div>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                                <div id="statCacheProgressBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 图表区 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="custom-card p-4 flex flex-col h-80">
+                            <h3 class="text-sm font-bold text-slate-900 mb-2 flex items-center justify-between">
+                                <span><i class="fa-solid fa-chart-area mr-1.5 text-blue-600"></i> 使用趋势 (按天)</span>
+                                <span class="text-xs font-normal text-slate-500">Tokens & 成本</span>
+                            </h3>
+                            <div class="flex-1 relative">
+                                <canvas id="trendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="custom-card p-4 flex flex-col h-80">
+                            <h3 class="text-sm font-bold text-slate-900 mb-2 flex items-center justify-between">
+                                <span><i class="fa-solid fa-chart-pie mr-1.5 text-indigo-600"></i> 模型消耗份额</span>
+                                <span class="text-xs font-normal text-slate-500">按模型分配</span>
+                            </h3>
+                            <div class="flex-1 relative flex items-center justify-center">
+                                <canvas id="modelChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 数据明细表 -->
+                    <div class="custom-card overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center flex-wrap gap-2">
+                            <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-list mr-1.5 text-slate-500"></i> 数据明细记录</h3>
+                            <div class="flex items-center gap-2">
+                                <button onclick="exportDashboardToBill()" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg transition flex items-center gap-1" title="将统计数据导入到「账单生成」模块">
+                                    <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                                    <span>导出到账单生成</span>
+                                </button>
+                                <span class="text-xs text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded" id="recordCountBadge">共 0 条数据</span>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                            <table class="w-full text-left text-sm border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100/70 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase sticky top-0">
+                                        <th class="px-4 py-3">日期</th>
+                                        <th class="px-4 py-3">模型</th>
+                                        <th class="px-4 py-3">请求数</th>
+                                        <th class="px-4 py-3">输入/输出/缓存</th>
+                                        <th class="px-4 py-3">总Tokens</th>
+                                        <th class="px-4 py-3 text-right">估算成本</th>
+                                        <th class="px-4 py-3 text-center">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dataTableBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== Tab 2: 申领工坊 ==================== -->
+        <div id="tab-apply" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+                <!-- 左侧表单 -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                        <h2 class="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-paper-plane text-blue-600"></i>
+                            展示您的 AI 驱动实力
+                        </h2>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            每一份大额 Token Plan / 赠金额度申请都由专家进行人工评估。使用本工具可帮助您更精确、严谨、多维度地提供项目证明，最大化申领通过率。
+                        </p>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+                        <!-- 01 邮箱 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-800 mb-1.5 flex items-center justify-between">
+                                <span>01 您的邮箱 *</span>
+                                <span class="text-xs text-slate-400 font-normal">与注册平台账号一致</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                    <i class="fa-regular fa-envelope"></i>
+                                </span>
+                                <input type="email" id="appEmail" placeholder="developer@example.com" value="ai_agent_architect@gmail.com" class="pl-10 w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" required>
+                            </div>
+                        </div>
+
+                        <!-- 02 AI工具 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-800 mb-2">02 你常使用的 AI 开发/Agent 工具 *</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="agentToolsGrid"></div>
+                        </div>
+
+                        <!-- 03 模型系列 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-800 mb-2">03 目前主要使用的底层模型系列 *</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="modelSeriesGrid"></div>
+                        </div>
+
+                        <!-- 04 成果描述 -->
+                        <div>
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-2">
+                                <label class="text-sm font-semibold text-slate-800">04 请描述你使用 Agent 构建的具体成果 *</label>
+                                <div class="flex flex-wrap gap-2 mt-1 sm:mt-0">
+                                    <button type="button" onclick="triggerSmartGeneration('rag')" class="text-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium px-2.5 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                        <span>智能生成: RAG Agent</span>
+                                    </button>
+                                    <button type="button" onclick="triggerSmartGeneration('code')" class="text-xs bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-medium px-2.5 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1">
+                                        <i class="fa-solid fa-code"></i>
+                                        <span>智能生成: 编译重构</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mb-2">
+                                智能引擎：支持 Gemini API 在线推理 与 本地混沌重组机制，每次生成独一无二的原创方案。
+                            </p>
+                            <div class="relative">
+                                <textarea id="agentAchievement" rows="8" placeholder="点击上方预设按钮，一键生成深度长链推理协作项目文案..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition leading-relaxed" oninput="updateWordCount()"></textarea>
+                                <div id="aiLoadingOverlay" class="hidden absolute inset-0 bg-slate-50/80 rounded-xl flex flex-col items-center justify-center space-y-2 transition-all duration-300">
+                                    <i class="fa-solid fa-circle-notch fa-spin text-purple-600 text-2xl"></i>
+                                    <span class="text-xs font-semibold text-purple-800 animate-pulse">AI 推理空间演进中...</span>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center mt-1 text-xs text-slate-400">
+                                <span class="flex items-center gap-1 text-[11px]"><i class="fa-solid fa-circle-check text-emerald-500"></i> 无限随机原创保障</span>
+                                <span><span id="charCount">0</span> 字符</span>
+                            </div>
+                        </div>
+
+                        <!-- 05 证明预览 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-800 mb-2">05 使用证明与影响力证明</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="border border-dashed border-slate-300 bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-slate-100/50 transition" onclick="switchTab('bill')">
+                                    <i class="fa-solid fa-image text-blue-500 text-lg mb-1.5"></i>
+                                    <div class="text-xs font-semibold text-slate-700">证明 1：高保真账单截图</div>
+                                    <div class="text-[11px] text-slate-400 mt-1">在「账单生成」中生成并下载</div>
+                                </div>
+                                <div class="border border-dashed border-slate-300 bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-slate-100/50 transition" onclick="switchTab('bill')">
+                                    <i class="fa-solid fa-terminal text-purple-500 text-lg mb-1.5"></i>
+                                    <div class="text-xs font-semibold text-slate-700">证明 2：终端运行日志</div>
+                                    <div class="text-[11px] text-slate-400 mt-1">在「账单生成」中查看并导出</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 操作按钮 -->
+                        <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+                            <button onclick="copyFormContent()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl text-sm transition shadow-md shadow-blue-500/10 flex items-center justify-center space-x-2">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>复制表单文本</span>
+                            </button>
+                            <button onclick="downloadAllMaterials()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-medium py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-shield"></i>
+                                <span>打包下载全套证明</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧实时预览 -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-eye text-indigo-600"></i> 表单预览
+                        </h3>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2 max-h-96 overflow-y-auto">
+                            <div class="text-slate-500">邮箱:</div>
+                            <div class="font-medium text-slate-800" id="previewEmail">-</div>
+                            <div class="text-slate-500 mt-2">工具:</div>
+                            <div class="font-medium text-slate-800" id="previewTools">-</div>
+                            <div class="text-slate-500 mt-2">模型:</div>
+                            <div class="font-medium text-slate-800" id="previewModels">-</div>
+                            <div class="text-slate-500 mt-2">成果:</div>
+                            <div class="font-medium text-slate-800 whitespace-pre-wrap" id="previewAchievement">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== Tab 3: 账单生成 ==================== -->
+        <div id="tab-bill" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+                <!-- Canvas 账单 -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div id="canvas-section" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                                <i class="fa-regular fa-image text-blue-600"></i>
+                                高保真账单 Canvas 生成
+                            </h3>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-md font-medium" id="billImportBadge" style="display:none">已导入看板数据</span>
+                                <span class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-md font-medium">可下载PNG</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                            <div>
+                                <label class="block text-slate-500 font-medium mb-1">消耗总 Tokens (亿)</label>
+                                <input type="number" id="canvasTokens" value="22.01" step="0.01" oninput="drawBillCanvas()" class="w-full bg-white border border-slate-200 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-slate-500 font-medium mb-1">总费用 ($)</label>
+                                <input type="number" id="canvasCost" value="28.32" step="0.01" oninput="drawBillCanvas()" class="w-full bg-white border border-slate-200 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-slate-500 font-medium mb-1">请求次数 (次)</label>
+                                <input type="number" id="canvasRequests" value="28430" step="1" oninput="drawBillCanvas()" class="w-full bg-white border border-slate-200 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-slate-500 font-medium mb-1">缓存命中率 (%)</label>
+                                <input type="number" id="canvasHitRate" value="94.1" step="0.1" oninput="drawBillCanvas()" class="w-full bg-white border border-slate-200 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            </div>
+                        </div>
+
+                        <div class="relative border border-slate-200 rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center p-2">
+                            <canvas id="billCanvas" class="w-full max-w-full h-auto rounded-lg bill-card-shadow bg-white" style="aspect-ratio: 1000 / 640;"></canvas>
+                        </div>
+
+                        <button onclick="downloadCanvasImage()" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-download"></i>
+                            <span>下载高保真账单截图 (PNG)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 终端日志 -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div id="logs-section" class="bg-slate-900 text-slate-100 rounded-2xl p-6 shadow-xl relative overflow-hidden flex flex-col" style="height: 540px;">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                                <span class="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span>
+                                <span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span>
+                                <span class="text-xs text-slate-400 code-font ml-2">agent_sandbox_run.log</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="startLogSimulation()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded transition flex items-center gap-1">
+                                    <i class="fa-solid fa-play text-emerald-400"></i> 重新模拟
+                                </button>
+                                <button onclick="downloadLogs()" class="text-xs bg-slate-800 hover:bg-slate-700 text-blue-400 px-2 py-1 rounded transition flex items-center gap-1">
+                                    <i class="fa-solid fa-download"></i> 导出日志
+                                </button>
+                            </div>
+                        </div>
+                        <div id="logConsole" class="flex-1 overflow-y-auto text-left text-xs code-font space-y-2 pr-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            AI 开发者全能工具站 v3 &copy; 2026 &nbsp;|&nbsp; 用量看板 · 申领工坊 · 账单生成 &nbsp;|&nbsp; 基于 HTML5 / Tailwind / Chart.js / Canvas 纯前端构建
+        </div>
+    </footer>
+
+    <script>
+    // ==================== 全局状态 ====================
+    let currentTab = 'dashboard';
+    let animationInterval = null;
+    let logLines = [];
+    const apiKey = '';
+
+    // 用量看板数据
+    let records = JSON.parse(localStorage.getItem('llm_simulator_records')) || [];
+    let trendChartInstance = null;
+    let modelChartInstance = null;
+
+    // ==================== Tab 切换 ====================
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+        document.getElementById('tab-' + tab).classList.add('active');
+        document.getElementById('tabBtn-' + tab).classList.add('active');
+
+        if (tab === 'dashboard') {
+            setTimeout(() => {
+                if (trendChartInstance) trendChartInstance.resize();
+                if (modelChartInstance) modelChartInstance.resize();
+            }, 100);
+        } else if (tab === 'bill') {
+            setTimeout(() => drawBillCanvas(), 100);
+        } else if (tab === 'apply') {
+            updatePreview();
+        }
+
+        localStorage.setItem('llm_tool_v3_active_tab', tab);
+    }
+
+    // ==================== Toast 通知 ====================
+    function showToast(message, type) {
+        type = type || 'success';
+        const icons = { success: 'fa-circle-check text-emerald-400', error: 'fa-circle-xmark text-rose-400', info: 'fa-circle-info text-blue-400', warning: 'fa-triangle-exclamation text-amber-400' };
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 right-6 bg-slate-900 text-white px-6 py-3.5 rounded-2xl shadow-2xl text-xs sm:text-sm font-medium transition duration-300 transform translate-y-0 flex items-center gap-2 z-50 border border-slate-800';
+        toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.success} text-base"></i> <span>${message}</span>`;
+        document.body.appendChild(toast);
+        setTimeout(() => {
+            toast.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => { if (toast.parentNode) document.body.removeChild(toast); }, 300);
+        }, 3500);
+    }
+
+    // ==================== 工具函数 ====================
+    function formatNum(num) {
+        return num.toLocaleString();
+    }
+
+    // ==================== Tab1: 用量看板 ====================
+    const modelPresets = {
+        'gpt-4o': { name: 'GPT-4o', input: 2.5, output: 10.0 },
+        'claude-3-5-sonnet': { name: 'Claude 3.5 Sonnet', input: 3.0, output: 15.0 },
+        'claude-opus-4': { name: 'Claude Opus 4', input: 15.0, output: 75.0 },
+        'deepseek-v3': { name: 'DeepSeek-V3', input: 0.14, output: 0.28 },
+        'deepseek-r1': { name: 'DeepSeek-R1', input: 0.55, output: 2.19 },
+        'gemini-2.5-flash': { name: 'Gemini 2.5 Flash', input: 0.15, output: 0.6 },
+        'gemini-2.5-pro': { name: 'Gemini 2.5 Pro', input: 1.25, output: 10.0 }
+    };
+
+    document.getElementById('recordDate').value = new Date().toISOString().split('T')[0];
+
+    function handlePresetChange() {
+        const val = document.getElementById('modelPreset').value;
+        if (val !== 'custom' && modelPresets[val]) {
+            const p = modelPresets[val];
+            document.getElementById('modelName').value = p.name;
+            document.getElementById('inputPrice').value = p.input;
+            document.getElementById('outputPrice').value = p.output;
+        }
+    }
+
+    function handleFormSubmit(e) {
+        e.preventDefault();
+        const date = document.getElementById('recordDate').value;
+        const model = document.getElementById('modelName').value;
+        const requests = parseInt(document.getElementById('requestCount').value) || 0;
+        const prompt = parseInt(document.getElementById('promptTokens').value) || 0;
+        const completion = parseInt(document.getElementById('completionTokens').value) || 0;
+        const cached = parseInt(document.getElementById('cachedTokens').value) || 0;
+        const inputPrice = parseFloat(document.getElementById('inputPrice').value) || 0;
+        const outputPrice = parseFloat(document.getElementById('outputPrice').value) || 0;
+
+        const cost = ((prompt / 1000000) * inputPrice) + ((completion / 1000000) * outputPrice);
+        const total = prompt + completion + cached;
+
+        const newRecord = {
+            id: Date.now().toString(),
+            date, model, requests, prompt, completion, cached, total, cost
+        };
+
+        const existingIndex = records.findIndex(r => r.date === date && r.model === model);
+        if (existingIndex > -1) {
+            records[existingIndex].requests += requests;
+            records[existingIndex].prompt += prompt;
+            records[existingIndex].completion += completion;
+            records[existingIndex].cached += cached;
+            records[existingIndex].total += total;
+            records[existingIndex].cost += cost;
+        } else {
+            records.push(newRecord);
+        }
+
+        saveAndRefresh();
+        showToast('数据已成功添加/更新！', 'success');
+    }
+
+    function deleteRecord(id) {
+        records = records.filter(r => r.id !== id);
+        saveAndRefresh();
+        showToast('记录已删除', 'info');
+    }
+
+    function clearAllData() {
+        if (confirm('确定要清空所有模拟数据吗？此操作不可撤销。')) {
+            records = [];
+            saveAndRefresh();
+            showToast('所有数据已清空', 'warning');
+        }
+    }
+
+    function saveAndRefresh() {
+        records.sort((a, b) => new Date(a.date) - new Date(b.date));
+        localStorage.setItem('llm_simulator_records', JSON.stringify(records));
+        updateDashboard();
+    }
+
+    function destroyCharts() {
+        if (trendChartInstance) { trendChartInstance.destroy(); trendChartInstance = null; }
+        if (modelChartInstance) { modelChartInstance.destroy(); modelChartInstance = null; }
+    }
+
+    function updateDashboard() {
+        if (records.length === 0) {
+            ['statTotalTokens','statTotalTokensW','statTotalRequests','statTotalCost','statPromptTokens','statCompletionTokens','statCachedTokens','statCacheRate'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === 'statTotalCost') el.innerText = '$0.00';
+                else if (id === 'statCacheRate') el.innerText = '0%';
+                else if (id === 'statTotalTokensW') el.innerText = '0';
+                else el.innerText = '0';
+            });
+            document.getElementById('statCacheProgressBar').style.width = '0%';
+            document.getElementById('recordCountBadge').innerText = '共 0 条数据';
+            document.getElementById('dataTableBody').innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400 text-xs">暂无模拟数据，请在左侧添加或点击「生成30天演示数据」</td></tr>';
+            destroyCharts();
+            return;
+        }
+
+        let totalTokens = 0, promptTokens = 0, completionTokens = 0, cachedTokens = 0, totalRequests = 0, totalCost = 0;
+        records.forEach(r => {
+            totalTokens += r.total;
+            promptTokens += r.prompt;
+            completionTokens += r.completion;
+            cachedTokens += r.cached;
+            totalRequests += r.requests;
+            totalCost += r.cost;
+        });
+
+        const cacheRate = totalTokens > 0 ? ((cachedTokens / totalTokens) * 100).toFixed(1) : 0;
+
+        document.getElementById('statTotalTokens').innerText = formatNum(totalTokens);
+        document.getElementById('statTotalTokensW').innerText = (totalTokens / 10000).toFixed(2);
+        document.getElementById('statTotalRequests').innerText = formatNum(totalRequests) + ' 次';
+        document.getElementById('statTotalCost').innerText = '$' + totalCost.toFixed(4);
+        document.getElementById('statPromptTokens').innerText = formatNum(promptTokens);
+        document.getElementById('statCompletionTokens').innerText = formatNum(completionTokens);
+        document.getElementById('statCachedTokens').innerText = formatNum(cachedTokens);
+        document.getElementById('statCacheRate').innerText = cacheRate + '%';
+        document.getElementById('statCacheProgressBar').style.width = cacheRate + '%';
+        document.getElementById('recordCountBadge').innerText = '共 ' + records.length + ' 条数据';
+
+        let html = '';
+        records.forEach(r => {
+            html += `<tr class="hover:bg-slate-50/80 transition">
+                <td class="px-4 py-3 font-medium text-xs text-slate-600 whitespace-nowrap">${r.date}</td>
+                <td class="px-4 py-3 whitespace-nowrap"><span class="bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded font-medium">${r.model}</span></td>
+                <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">${formatNum(r.requests)}</td>
+                <td class="px-4 py-3 text-xs text-slate-500">
+                    <span class="text-blue-600">📥${(r.prompt/10000).toFixed(1)}万</span> /
+                    <span class="text-purple-600">📤${(r.completion/10000).toFixed(1)}万</span> /
+                    <span class="text-amber-600">✨${(r.cached/10000).toFixed(1)}万</span>
+                </td>
+                <td class="px-4 py-3 font-semibold text-xs whitespace-nowrap">${formatNum(r.total)}</td>
+                <td class="px-4 py-3 text-right font-medium text-emerald-600 whitespace-nowrap">$${r.cost.toFixed(4)}</td>
+                <td class="px-4 py-3 text-center whitespace-nowrap">
+                    <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                </td>
+            </tr>`;
+        });
+        document.getElementById('dataTableBody').innerHTML = html;
+        buildCharts();
+    }
+
+    function buildCharts() {
+        destroyCharts();
+
+        const dailyData = {};
+        const modelData = {};
+
+        records.forEach(r => {
+            if (!dailyData[r.date]) dailyData[r.date] = { tokens: 0, cost: 0 };
+            dailyData[r.date].tokens += r.total;
+            dailyData[r.date].cost += r.cost;
+
+            if (!modelData[r.model]) modelData[r.model] = 0;
+            modelData[r.model] += r.total;
+        });
+
+        const dates = Object.keys(dailyData);
+        const dailyTokens = dates.map(d => dailyData[d].tokens);
+        const dailyCosts = dates.map(d => dailyData[d].cost);
+        const modelNames = Object.keys(modelData);
+        const modelTokens = Object.values(modelData);
+
+        const colors = ['#3b82f6', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444'];
+
+        const ctxTrend = document.getElementById('trendChart').getContext('2d');
+        trendChartInstance = new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [
+                    {
+                        label: '每日总Tokens',
+                        data: dailyTokens,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                        fill: true,
+                        tension: 0.3,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: '每日成本 ($)',
+                        data: dailyCosts,
+                        borderColor: '#10b981',
+                        backgroundColor: 'transparent',
+                        borderDash: [5, 5],
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: { display: true, text: 'Tokens 数量', font: { size: 10 } },
+                        ticks: { font: { size: 9 } }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: { display: true, text: '成本 (USD)', font: { size: 10 } },
+                        grid: { drawOnChartArea: false },
+                        ticks: { font: { size: 9 } }
+                    },
+                    x: { ticks: { font: { size: 9 }, maxRotation: 45 } }
+                },
+                plugins: { legend: { labels: { font: { size: 10 }, usePointStyle: true } } }
+            }
+        });
+
+        const ctxModel = document.getElementById('modelChart').getContext('2d');
+        modelChartInstance = new Chart(ctxModel, {
+            type: 'doughnut',
+            data: {
+                labels: modelNames,
+                datasets: [{
+                    data: modelTokens,
+                    backgroundColor: colors.slice(0, modelNames.length),
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12, usePointStyle: true } }
+                },
+                cutout: '60%'
+            }
+        });
+    }
+
+    function generateMockData() {
+        const generated = [];
+        const baseDate = new Date();
+        const pool = [
+            { model: 'GPT-4o', inP: 2.5, outP: 10.0, weight: 0.35 },
+            { model: 'DeepSeek-V3', inP: 0.14, outP: 0.28, weight: 0.45 },
+            { model: 'Claude 3.5 Sonnet', inP: 3.0, outP: 15.0, weight: 0.2 }
+        ];
+
+        for (let i = 29; i >= 0; i--) {
+            const targetDate = new Date(baseDate);
+            targetDate.setDate(baseDate.getDate() - i);
+            const dateStr = targetDate.toISOString().split('T')[0];
+
+            pool.forEach(m => {
+                const baseMultiplier = Math.floor(Math.random() * 5) + 1;
+                const requests = Math.floor((Math.random() * 5000 + 1000) * m.weight);
+                const prompt = Math.floor((Math.random() * 8000000 + 2000000) * baseMultiplier * m.weight);
+                const completion = Math.floor((Math.random() * 3000000 + 500000) * baseMultiplier * m.weight);
+                const cached = Math.floor((Math.random() * 25000000 + 5000000) * baseMultiplier * m.weight);
+                const cost = ((prompt / 1000000) * m.inP) + ((completion / 1000000) * m.outP);
+                const total = prompt + completion + cached;
+
+                generated.push({
+                    id: 'mock_' + dateStr + '_' + m.model,
+                    date: dateStr,
+                    model: m.model,
+                    requests, prompt, completion, cached, total, cost
+                });
+            });
+        }
+
+        records = generated;
+        saveAndRefresh();
+        showToast('已生成30天演示数据（3个模型 × 30天 = 90条记录）', 'success');
+    }
+
+    // 导出看板数据到账单生成
+    function exportDashboardToBill() {
+        if (records.length === 0) {
+            showToast('暂无看板数据可导出，请先添加或生成演示数据', 'warning');
+            return;
+        }
+
+        let totalTokens = 0, totalCost = 0, totalRequests = 0, cachedTokens = 0;
+        records.forEach(r => {
+            totalTokens += r.total;
+            totalCost += r.cost;
+            totalRequests += r.requests;
+            cachedTokens += r.cached;
+        });
+
+        const tokensYi = totalTokens / 100000000;
+        const cacheRate = totalTokens > 0 ? ((cachedTokens / totalTokens) * 100).toFixed(1) : 0;
+
+        document.getElementById('canvasTokens').value = tokensYi.toFixed(2);
+        document.getElementById('canvasCost').value = totalCost.toFixed(4);
+        document.getElementById('canvasRequests').value = totalRequests;
+        document.getElementById('canvasHitRate').value = cacheRate;
+
+        document.getElementById('billImportBadge').style.display = 'inline';
+        switchTab('bill');
+        setTimeout(() => drawBillCanvas(), 150);
+        showToast('已从看板导入统计数据到账单生成器！', 'success');
+    }
+
+    // ==================== Tab2: 申领工坊 ====================
+    const agentToolList = ['Cursor', 'Windsurf', 'Cline', 'Claude Code', 'Aider', 'OpenClaw', 'Hermes Agent', 'OpenCode', 'KiloCode'];
+    const modelSeriesList = ['Claude', 'Gemini', 'DeepSeek', 'GPT', 'MiniMax', '豆包'];
+
+    function buildCheckboxGrid(containerId, name, items, defaultChecked) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = items.map(item => `
+            <label class="flex items-center space-x-2 bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-medium cursor-pointer hover:bg-slate-100/70 transition">
+                <input type="checkbox" name="${name}" value="${item}" ${defaultChecked.includes(item) ? 'checked' : ''} class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" onchange="updatePreview()">
+                <span>${item}</span>
+            </label>
+        `).join('');
+    }
+
+    buildCheckboxGrid('agentToolsGrid', 'agentTools', agentToolList, ['Cursor', 'Windsurf', 'Cline', 'Claude Code', 'Aider']);
+    buildCheckboxGrid('modelSeriesGrid', 'modelSeries', modelSeriesList, ['Claude', 'Gemini', 'DeepSeek', 'GPT']);
+
+    function updatePreview() {
+        const email = document.getElementById('appEmail').value || '-';
+        const tools = [...document.querySelectorAll('input[name="agentTools"]:checked')].map(cb => cb.value).join(', ') || '-';
+        const models = [...document.querySelectorAll('input[name="modelSeries"]:checked')].map(cb => cb.value).join(', ') || '-';
+        const achievement = document.getElementById('agentAchievement').value || '-';
+
+        document.getElementById('previewEmail').innerText = email;
+        document.getElementById('previewTools').innerText = tools;
+        document.getElementById('previewModels').innerText = models;
+        document.getElementById('previewAchievement').innerText = achievement.length > 300 ? achievement.substring(0, 300) + '...' : achievement;
+    }
+
+    document.getElementById('appEmail').addEventListener('input', updatePreview);
+    document.getElementById('agentAchievement').addEventListener('input', function() { updateWordCount(); updatePreview(); });
+
+    // 本地混沌生成器
+    const localChaosGenerator = {
+        industries: [
+            { name: '高频量化对冲交易', pain: '亚毫秒级异构行情流的高效解析、多空头策略相互竞态阻断、以及冷启动因子在实盘下的高维决策抖动痛点。' },
+            { name: '多模态时空微动作医疗诊断', pain: '百万帧超高清医学CT扫描序列与异构多中心临床文献交叉校验的计算断层，以及长文本高幻觉诊断瓶颈。' },
+            { name: '三维物理引擎碰撞沙箱Agent群落', pain: '虚拟物理规律下自主实体多路传感器实时异步决策纠偏，以及自主反射式回归控制流的高开销延迟痛点。' },
+            { name: '政企联合复杂合规与溯源审计', pain: '跨越30多个子部门、万余份互斥政策文件、高度机密数据的分布式动态路由验证以及跨国合规联合评估断层瓶颈。' },
+            { name: '零日(Zero-Day)多维度攻防对抗系统', pain: '安全分析师必须在数分钟内逆向成千上万行模糊化多态二进制恶意代码并自动生成高防御对抗指纹的极限物理时间差痛点。' },
+            { name: '智慧港口全域调度与数字孪生', pain: '全球前十大集装箱港口面临的多模态物流数据（船舶AIS、堆场IoT、海关EDI）实时融合与动态泊位分配优化瓶颈，传统规则引擎在突发拥堵场景下决策滞后达45分钟以上。' },
+            { name: '工业机械臂自主协同制造', pain: '多品牌异构机械臂在柔性产线中的实时轨迹规划与碰撞避免，传统离线编程无法适应小批量多品种制造中的动态工单变更和异常工件识别。' }
+        ],
+        architectures: [
+            {
+                flow: '通过【Dual-Phase Reflective Critic Controller】架构。\n1. 【Planner Agent】对历史指令和目标进行思维链解构，建立多阶拓扑有向无环图(DAG)。\n2. 【Multi-Engine Retrieval Core】驱动精确关键字与高维向量稠密检索。\n3. 【Dynamic Evaluation Critic】在物理沙箱回显结果不合格时，强制激活回溯和二阶修正补偿机制。',
+                details: '自主设计了记忆状态管理引擎（Contextual Flash Storage），将传统上下文开销压缩80%，实现了高效的任务反射回路。'
+            },
+            {
+                flow: '采用【Asynchronous Orchestrated Consensus System (AOCS)】架构。\n1. 【Master Routing Agent】作为顶级调度器划分4个独立子业务树。\n2. 【Executor Agents Group】在完全隔离的Docker安全编译环境中并发构建与测试。\n3. 【Reflexive Alignment Engine】收集运行日志进行反思诊断并自主修改，形成无损状态循环链。',
+                details: '系统利用30天内的多轮反思链路，自动纠治了超420次测试崩溃点，无需任何人工对齐介入。'
+            },
+            {
+                flow: '基于【Hierarchical Mixture-of-Agents (HMoA)】范式。\n1. 【Context Decomposer】将超长上下文拆解为可独立推理的语义片段。\n2. 【Parallel Reasoning Cluster】在分布式推理节点上并发执行多路径逻辑推演。\n3. 【Consensus Aggregator】通过加权投票机制融合多路径结果并输出置信度评估。',
+                details: '引入动态Router网络，在推理阶段自动选择最优Agent组合路径，将端到端延迟降低了67%。'
+            }
+        ],
+        agents: [
+            ['多源语义分析器', '逻辑对撞校验器', '多表归并合成器'],
+            ['静态编译审查者', '动态运行探针体', '断言修正编译器'],
+            ['合规边界探测机', '政策比对反思者', '跨部门路由寻址器'],
+            ['威胁流模式分析器', '高混淆反解译智能体', '指纹阻断验证体'],
+            ['泊位分配优化器', '堆场调度协调器', '异常事件响应体']
+        ]
+    };
+
+    function generateLocalChaos(type) {
+        const ind = localChaosGenerator.industries[Math.floor(Math.random() * localChaosGenerator.industries.length)];
+        const arch = localChaosGenerator.architectures[Math.floor(Math.random() * localChaosGenerator.architectures.length)];
+        const ags = localChaosGenerator.agents[Math.floor(Math.random() * localChaosGenerator.agents.length)];
+        const randSeed = Math.floor(Math.random() * 900) + 100;
+
+        const title = type === 'rag'
+            ? `"多源异构${ind.name}反射式 RAG Agent 决策系统"`
+            : `"自主式${ind.name}安全编译重构 Agent 平台"`;
+
+        return `【项目名称】：基于长链推理的${title}
+
+【核心解决痛点】：
+该系统深度针对并彻底解决了${ind.pain}
+
+【核心逻辑流与 Agent 协作设计】：
+${arch.flow}
+
+【长链推理与核心智能体矩阵】：
+1. 【${ags[0]}】：主要负责多级上下文过滤与精确匹配度检测。
+2. 【${ags[1]}】：启动硬核的深度反思，根据反馈对决策链条实施二阶修正。
+3. 【${ags[2]}】：汇聚所有中间步骤的数据并进行拓扑序列化，确保结果100%可追溯。
+
+【硬核实力指标】：
+项目最终达成了对复杂长链决策流的毫秒级覆盖，${arch.details} 累计调用了 ${randSeed} 次 Tool Call 级闭环操作，展示了极具商业化潜能的 AI 驱动实力。`;
+    }
+
+    async function fetchWithRetry(url, options, retries, delay) {
+        retries = retries || 5;
+        delay = delay || 1000;
+        try {
+            const response = await fetch(url, options);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return await response.json();
+        } catch (error) {
+            if (retries > 0) {
+                await new Promise(resolve => setTimeout(resolve, delay));
+                return fetchWithRetry(url, options, retries - 1, delay * 2);
+            }
+            throw error;
+        }
+    }
+
+    async function triggerSmartGeneration(type) {
+        const overlay = document.getElementById('aiLoadingOverlay');
+        const textarea = document.getElementById('agentAchievement');
+
+        overlay.classList.remove('hidden');
+        textarea.classList.add('ai-loading-active');
+
+        const referenceTarget = type === 'rag' ? '异构文档多源 RAG 分析系统' : '大型代码库死代码重构与安全编译沙箱系统';
+        const systemPrompt = '你是一个顶级的大模型技术专家和AI Agent架构师。你需要帮用户撰写一份专业、深度的 AI 实力证明，描述使用 Agent 构建的具体成果（核心痛点和核心逻辑流，长链推理和多 Agent 协作）。字数控制在 400 至 1000 字，语气专业、严谨、充满技术细节（如具体的模型调用细节、反思机制、编译沙箱、向量索引重构、工具调用链等）。请直接输出最终方案，不包含任何外部修饰词。';
+        const userQuery = `帮我生成一个完全随机、富有独特创意的 AI 成果描述，需要类似于【${referenceTarget}】的技术方向，但请每次使用完全不同的行业背景（比如金融量化、生命基因、芯片设计、工业机械臂、智慧港口等）、截然不同的痛点设计和不重样的硬核 Agent 协作架构细节。必须严格包含两个核心部分：1. 项目解决的核心痛点；2. 核心逻辑流（如是否包含长链推理、多 Agent 协作）。请直接输出格式化文本。`;
+
+        if (!apiKey) {
+            setTimeout(() => {
+                const localResult = generateLocalChaos(type);
+                textarea.value = localResult;
+                updateWordCount();
+                updatePreview();
+                overlay.classList.add('hidden');
+                textarea.classList.remove('ai-loading-active');
+                showToast('✨ 本地混沌生成器已激活，生成了独一无二的深度架构方案！', 'info');
+            }, 800);
+            return;
+        }
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] }
+        };
+
+        try {
+            const responseData = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const aiGeneratedText = responseData.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (aiGeneratedText) {
+                textarea.value = aiGeneratedText;
+                updateWordCount();
+                updatePreview();
+                showToast('🤖 Gemini 推理生成成功！实时拉取最新高维技术方案。', 'success');
+            } else {
+                throw new Error('解析数据字段缺失');
+            }
+        } catch (err) {
+            const fallbackResult = generateLocalChaos(type);
+            textarea.value = fallbackResult;
+            updateWordCount();
+            updatePreview();
+            showToast('⚠️ 网络超时已启用备轨引擎，自动重组出了全新方案！', 'warning');
+        } finally {
+            overlay.classList.add('hidden');
+            textarea.classList.remove('ai-loading-active');
+        }
+    }
+
+    function updateWordCount() {
+        const text = document.getElementById('agentAchievement').value;
+        document.getElementById('charCount').innerText = text.length;
+    }
+
+    function copyFormContent() {
+        const email = document.getElementById('appEmail').value;
+        const selectedTools = [...document.querySelectorAll('input[name="agentTools"]:checked')].map(cb => cb.value);
+        const selectedModels = [...document.querySelectorAll('input[name="modelSeries"]:checked')].map(cb => cb.value);
+        const achievement = document.getElementById('agentAchievement').value;
+
+        const summaryText = `申请邮箱: ${email}\n常用工具: ${selectedTools.join(', ') || '暂无'}\n主要底层模型: ${selectedModels.join(', ') || '暂无'}\n\n=== 使用成果描述 ===\n${achievement || '（尚未填写成果）'}`;
+
+        try {
+            const textarea = document.createElement('textarea');
+            textarea.value = summaryText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('✅ 表单申请文本已成功复制到剪贴板！', 'success');
+        } catch (err) {
+            showToast('❌ 复制失败，请手动选择并复制。', 'error');
+        }
+    }
+
+    function downloadAllMaterials() {
+        downloadCanvasImage();
+        setTimeout(() => downloadLogs(), 500);
+        showToast('🎁 账单截图和终端日志已开始下载！', 'success');
+    }
+
+    // ==================== Tab3: 账单生成 ====================
+    function drawBillCanvas() {
+        const canvas = document.getElementById('billCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = 1000;
+        canvas.height = 640;
+
+        const tokens = parseFloat(document.getElementById('canvasTokens').value) || 22.01;
+        const cost = parseFloat(document.getElementById('canvasCost').value) || 28.32;
+        const requests = parseInt(document.getElementById('canvasRequests').value) || 28430;
+        const hitRate = parseFloat(document.getElementById('canvasHitRate').value) || 94.1;
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 1000, 640);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(24, 24, 952, 90, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath();
+        ctx.arc(60, 69, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(65, 69); ctx.lineTo(55, 69);
+        ctx.moveTo(60, 64); ctx.lineTo(55, 69); ctx.lineTo(60, 74);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI"';
+        ctx.fillText('设置', 100, 77);
+
+        const tabs = ['通用', '路由', '认证', '高级', '使用统计', '关于'];
+        const tabPositions = [200, 310, 420, 530, 680, 810];
+
+        tabs.forEach((tab, index) => {
+            if (tab === '使用统计') {
+                ctx.fillStyle = '#0070f3';
+                ctx.beginPath();
+                if (ctx.roundRect) ctx.roundRect(tabPositions[index] - 50, 49, 130, 40, 8);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 15px -apple-system, sans-serif';
+                ctx.fillText(tab, tabPositions[index] - 22, 74);
+            } else {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 15px -apple-system, sans-serif';
+                ctx.fillText(tab, tabPositions[index] - 15, 74);
+            }
+        });
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(24, 134, 952, 478, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.stroke();
+
+        ctx.fillStyle = '#eff6ff';
+        ctx.beginPath();
+        ctx.arc(75, 185, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.moveTo(75, 172); ctx.lineTo(67, 185); ctx.lineTo(74, 185);
+        ctx.lineTo(74, 198); ctx.lineTo(82, 185); ctx.lineTo(75, 185);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 16px -apple-system, sans-serif';
+        ctx.fillText('真实消耗 Tokens', 110, 190);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '14px -apple-system, sans-serif';
+        ctx.fillText('总请求数', 720, 175);
+        ctx.fillText('总成本', 880, 175);
+
+        ctx.fillStyle = '#0070f3';
+        ctx.font = 'bold 16px -apple-system, sans-serif';
+        ctx.fillText('⚡ ' + requests.toLocaleString(), 720, 200);
+
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 16px -apple-system, sans-serif';
+        ctx.fillText('$' + cost.toFixed(4), 880, 200);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 56px -apple-system, BlinkMacSystemFont, "Segoe UI"';
+
+        const exactTokenNum = Math.round(tokens * 100000000);
+        ctx.fillText(exactTokenNum.toLocaleString(), 54, 275);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 16px -apple-system, sans-serif';
+        ctx.fillText(`≈ ${tokens.toFixed(2)} 亿 tokens`, 56, 310);
+
+        const boxWidth = 214;
+        const boxHeight = 100;
+        const gap = 20;
+        const startX = 54;
+        const startY = 340;
+
+        const items = [
+            { title: '新增输入', val: `${(tokens * 0.05).toFixed(1)} 亿`, color: '#3b82f6' },
+            { title: 'Output', val: `${(tokens * 0.01).toFixed(1)} 亿`, color: '#a855f7' },
+            { title: '创建', val: `${(tokens * 100).toFixed(0)} 万`, color: '#64748b' },
+            { title: '命中', val: `${(tokens * 0.94).toFixed(1)} 亿`, color: '#eab308' }
+        ];
+
+        items.forEach((item, index) => {
+            const x = startX + index * (boxWidth + gap);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x, startY, boxWidth, boxHeight, 10);
+            ctx.fill();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 14px -apple-system, sans-serif';
+            ctx.fillText(item.title, x + 20, startY + 32);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 22px -apple-system, sans-serif';
+            ctx.fillText(item.val, x + 20, startY + 70);
+        });
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 14px -apple-system, sans-serif';
+        ctx.fillText('缓存命中率', 54, 480);
+
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 15px -apple-system, sans-serif';
+        ctx.fillText(`${hitRate}%`, 892, 480);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(54, 495, 878, 12, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(54, 495, 878 * (hitRate / 100), 12, 6);
+        ctx.fill();
+    }
+
+    function downloadCanvasImage() {
+        const canvas = document.getElementById('billCanvas');
+        if (!canvas) return;
+        const dataUrl = canvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = 'one_api_usage_audit_bill.png';
+        link.href = dataUrl;
+        link.click();
+    }
+
+    // ==================== 终端日志模拟 ====================
+    const codeTerminalSteps = [
+        { text: '[2026-05-18 10:14:22] [SYSTEM] 初始化 Cline Agent 核心运行空间...', color: 'text-slate-400' },
+        { text: '[2026-05-18 10:14:23] [SYSTEM] 本地安全沙箱 Docker-Container 联接就绪.', color: 'text-emerald-400' },
+        { text: '[2026-05-18 10:14:25] [AGENT] 检测到工作区变更: src/core/dynamic_router.py (大小: 124KB)', color: 'text-blue-400' },
+        { text: '[2026-05-18 10:14:26] [AGENT] 深度依赖树分析: 发现 12 个方法未被任何模块导入 (疑似死代码)', color: 'text-blue-300' },
+        { text: '[2026-05-18 10:14:28] [MODEL-CALL] 请求 deepseek-chat (单次加载上下文: 48,291 tokens)', color: 'text-yellow-500' },
+        { text: '   └─ Tool Call: file_search(\'src/core/\')', color: 'text-yellow-600' },
+        { text: '   └─ Reflected Input: 确认 dynamic_router.py 与 v2_api.py 重合率 82.4%', color: 'text-amber-500' },
+        { text: '[2026-05-18 10:14:32] [SANDBOX] 执行本地构建测试: pytest tests/test_router.py', color: 'text-slate-400' },
+        { text: '   └─ [STDOUT] 14 passed, 2 failed in 1.44s.', color: 'text-rose-400' },
+        { text: '[2026-05-18 10:14:35] [REASONING] 观察测试失败：未解析 API 路由回源问题。开始思维链长链思考诊断...', color: 'text-purple-400' },
+        { text: '   └─ [THINK] "路由覆盖导致旧入口断流。应当使用中介者模式合并，删除原废弃接口并注入新 Mock 测试。"', color: 'text-indigo-300' },
+        { text: '[2026-05-18 10:14:40] [MODEL-CALL] 请求 claude-3-5-sonnet 执行代码重组 (7,100 output tokens)', color: 'text-yellow-500' },
+        { text: '   └─ Tool Call: write_file(\'src/core/dynamic_router.py\') [已应用重构差异]', color: 'text-yellow-600' },
+        { text: '[2026-05-18 10:14:44] [SANDBOX] 重新运行测试套件...', color: 'text-slate-400' },
+        { text: '   └─ [STDOUT] 16 passed, 0 failed. 构建完全通过！', color: 'text-emerald-400' },
+        { text: '[2026-05-18 10:14:46] [SUMMARY] 自动化重写路由完成，成功剪除 3,420 行无用冗余方法，节省编译消耗。', color: 'text-emerald-300' },
+        { text: '[2026-05-18 10:15:00] [SYSTEM] 成功同步 12 次多智能体交互。单次运行共计消耗 Token: 2,450,111', color: 'text-slate-400' }
+    ];
+
+    function startLogSimulation() {
+        const consoleEl = document.getElementById('logConsole');
+        if (!consoleEl) return;
+        consoleEl.innerHTML = '';
+
+        if (animationInterval) clearInterval(animationInterval);
+
+        let lineIdx = 0;
+        logLines = [];
+
+        animationInterval = setInterval(() => {
+            if (lineIdx < codeTerminalSteps.length) {
+                const step = codeTerminalSteps[lineIdx];
+                const p = document.createElement('p');
+                p.className = `${step.color} whitespace-pre-wrap leading-relaxed border-l-2 border-transparent pl-2 hover:border-slate-700 transition`;
+                p.innerText = step.text;
+                consoleEl.appendChild(p);
+                consoleEl.scrollTop = consoleEl.scrollHeight;
+                logLines.push(step.text);
+                lineIdx++;
+            } else {
+                clearInterval(animationInterval);
+            }
+        }, 800);
+    }
+
+    function downloadLogs() {
+        const textContent = logLines.join('\n') || codeTerminalSteps.map(s => s.text).join('\n');
+        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'agent_sandbox_run_report.log';
+        link.click();
+    }
+
+    // ==================== 初始化 ====================
+    window.onload = function() {
+        // 恢复上次的Tab
+        const savedTab = localStorage.getItem('llm_tool_v3_active_tab') || 'dashboard';
+        switchTab(savedTab);
+
+        // 初始化用量看板
+        updateDashboard();
+
+        // 初始化账单Canvas
+        drawBillCanvas();
+
+        // 初始化终端日志
+        startLogSimulation();
+
+        // 初始化申领表格的智能生成
+        triggerSmartGeneration('rag');
+
+        // 启动预览监听
+        updatePreview();
+    };
+    </script>
+</body>
+</html>
